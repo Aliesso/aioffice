@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AiOffice</title>
+  <meta name="description" content="Brauzerdə 3D ofis: AI işçilərin yanına get, danış və tapşırıq ver.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23232a2e'/><path d='M8 20h16M11 20v4M21 20v4M12 9h8v7h-8z' stroke='%23e0a458' stroke-width='2.4' fill='none'/></svg>">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <canvas id="scene" aria-label="3D ofis"></canvas>
+  <div id="tags"></div>
+  <div id="crosshair" hidden></div>
+  <button id="prompt" hidden></button>
+
+  <nav id="roster" aria-label="İşçilər" hidden></nav>
+  <p id="keys" hidden><b>WASD</b> hərəkət <b>Shift</b> sürətli <b>Siçan</b> baxış <b>E</b> danış <b>Esc</b> siçanı burax</p>
+  <div id="stick" hidden><i></i></div>
+  <div id="corner" hidden><button id="own-key">Gemini açarı</button><button id="quality"></button></div>
+
+  <section id="chat" aria-label="Söhbət" hidden>
+    <header>
+      <div><h2 id="chat-name"></h2><p id="chat-role"></p></div>
+      <button id="chat-clear" class="quiet">Söhbəti sil</button>
+      <button id="chat-close" class="quiet" aria-label="Söhbəti bağla">Bağla</button>
+    </header>
+    <div id="log" aria-live="polite"></div>
+    <form id="composer">
+      <textarea id="input" rows="3" aria-label="Mesaj"></textarea>
+      <div class="actions">
+        <button type="button" id="stop" class="quiet" hidden>Dayandır</button>
+        <span id="working" hidden></span>
+        <button type="button" id="assign">Tapşırıq ver</button>
+        <button type="submit" id="send">Göndər</button>
+      </div>
+    </form>
+  </section>
+
+  <dialog id="key-dialog">
+    <h2>Öz Gemini açarın</h2>
+    <p>Ofisin ortaq pulsuz limiti dolanda öz pulsuz açarınla davam edə bilərsən. Açarı <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> səhifəsində yarat. Açar bu brauzerdə saxlanır və hər mesajla bu saytın serverindən keçib Google-a gedir; serverdə saxlanmır.</p>
+    <input id="key-input" type="password" autocomplete="off" aria-label="Gemini açarı" placeholder="Açarı bura yapışdır">
+    <div class="actions"><button id="key-remove" class="quiet">Açarı sil</button><button id="key-cancel" class="quiet">Ləğv et</button><button id="key-save">Yadda saxla</button></div>
+  </dialog>
+
+  <div id="intro">
+    <div>
+      <h1>AiOffice</h1>
+      <p>Ofisdə gəz, işçiyə yaxınlaş, tapşırıq ver. Hər işçinin öz söhbəti var və sən uzaqlaşanda da işləməyə davam edir.</p>
+      <button id="enter" disabled>Ofis hazırlanır 0%</button>
+      <p class="fine">Yazdıqların Google Gemini-yə göndərilir. Pulsuz rejimdə Google onları öz xidmətlərini təkmilləşdirmək üçün istifadə edə və insanlar oxuya bilər: şəxsi və məxfi məlumat yazma. Söhbətlər yalnız bu brauzerdə saxlanır. 18 yaşdan yuxarı istifadəçilər üçündür.</p>
+      <p id="load-error" role="alert"></p>
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

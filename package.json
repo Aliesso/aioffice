@@ -1,0 +1,23 @@
+{
+  "name": "aioffice",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --use-system-ca node_modules/vite/bin/vite.js",
+    "build": "vite build",
+    "prestart": "vite build",
+    "start": "node --use-system-ca node_modules/vite/bin/vite.js preview",
+    "test": "node --test test/office.test.js"
+  },
+  "dependencies": {
+    "dompurify": "^3.5.2",
+    "marked": "^18.4.5",
+    "three": "0.180.0",
+    "vite": "^8.4.6"
+  },
+  "devDependencies": {},
+  "engines": {
+    "node": ">=22.15"
+  }
+}

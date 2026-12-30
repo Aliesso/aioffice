@@ -3,7 +3,16 @@ import { MAX_INPUT, TOOLS } from '../shared/tools.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 // Hər modelin pulsuz limiti ayrıdır: birincininki dolanda növbəti sınanır.
-const MODELS = ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash'];
+// `chat` adi söhbətdə düşünmə səviyyəsidir: 'minimal' ən sürətlisidir, amma hər model onu qəbul etmir.
+const MODELS = [
+  { model: 'gemini-helium', chat: 'minimal' },
+  { model: 'gemini-3.5-flash-lite', chat: 'minimal' },
+  { model: 'gemini-4-hydrogen', chat: 'low' },
+  { model: 'gemini-3.8-flash', chat: 'low' },
+];
+// Model bu müddətdə cavaba başlamasa növbətiyə keçilir; uğursuz model bir dəqiqə növbənin sonunda durur.
+const WAIT = { chat: 8000, task: 25_000 }, COOLDOWN = 60_000;
+const resting = new Map();
 const STEPS = new Set(['user_input', 'model_output', 'thought', 'function_call', 'function_result']);
 const LIMIT = { count: 20, windowMs: 5 * 60_000 };
 const hits = new Map();
@@ -49,26 +58,37 @@ export async function POST(request) {
   if (!key) return fail(503, 'no_key');
   if (!own && limited(request.headers.get('x-real-ip') || 'local')) return fail(429, 'slow_down');
 
+  const task = body.task === true, wait = Number(process.env.GEMINI_WAIT_MS) || (task ? WAIT.task : WAIT.chat);
+  const slot = m => `${own ? key : ''}:${m.model}`, tired = m => (resting.get(slot(m)) ?? 0) > Date.now();
+  const queue = [...MODELS.filter(m => !tired(m)), ...MODELS.filter(tired)];
+  if (resting.size > 5000) resting.clear();
+
   let status = 503;
-  for (const model of MODELS) {
+  for (const [i, m] of queue.entries()) {
+    const { model } = m, slow = new AbortController(), started = Date.now();
+    // Sonuncu modeldən sonra ehtiyat yoxdur, ona görə onu kəsmirik
+    const timer = i < queue.length - 1 ? setTimeout(() => slow.abort(), wait) : null;
     let r;
     try {
       r = await fetch(process.env.GEMINI_API_URL || API, {
-        method: 'POST', signal: request.signal,
+        method: 'POST', signal: AbortSignal.any([request.signal, slow.signal]),
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key, 'Api-Revision': '2026-05-20' },
-        body: JSON.stringify({ model, store: false, stream: true, system_instruction: systemPrompt(agent), input, tools: TOOLS, generation_config: { thinking_level: body.task === true ? 'medium' : 'low' } }),
+        body: JSON.stringify({ model, store: false, stream: true, system_instruction: systemPrompt(agent), input, tools: TOOLS, generation_config: { thinking_level: task ? 'medium' : m.chat } }),
       });
     } catch (e) {
       if (request.signal.aborted) return fail(499, 'aborted');
-      console.error(model, e.cause?.code || e.message);
+      console.error(model, slow.signal.aborted ? `${wait} ms cavab yoxdur` : e.cause?.code || e.message);
+      status = 503; resting.set(slot(m), Date.now() + COOLDOWN);
       continue;
-    }
+    } finally { clearTimeout(timer); }
+    console.log(model, r.status, `${Date.now() - started} ms`);
     if (r.ok) return new Response(r.body, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store' } });
     status = r.status;
     const detail = (await r.text()).slice(0, 500);
     console.error(model, status, detail);
     if (/API key/i.test(detail) || status === 401 || status === 403) return fail(401, own ? 'bad_user_key' : 'bad_key');
     if (![404, 408, 429].includes(status) && status < 500) return fail(502, 'upstream');
+    resting.set(slot(m), Date.now() + COOLDOWN);
   }
   return status === 429 ? fail(429, 'quota') : fail(503, 'busy');
 }

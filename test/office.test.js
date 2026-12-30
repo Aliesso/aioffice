@@ -56,8 +56,18 @@ test('dayandırma və yarımçıq cavab sonrakı söhbəti pozmur', async t => {
 test('limit dolanda növbəti pulsuz model, sonra aydın mesaj', async t => {
   let all = false;
   const { live, mock } = await setup(t, b => all || b.model === 'gemini-helium' ? { http: 429 } : { steps: [say('ok')] });
-  await live.send('leyla', 'a'); assert.equal(last(live, 'leyla').text, 'ok'); assert.deepEqual(mock.requests.map(r => r.model), ['gemini-helium', 'gemini-4-hydrogen']);
+  await live.send('leyla', 'a'); assert.equal(last(live, 'leyla').text, 'ok'); assert.deepEqual(mock.requests.map(r => r.model), ['gemini-helium', 'gemini-3.5-flash-lite']);
   all = true; await live.send('leyla', 'b'); assert.match(last(live, 'leyla').error, /limit/); assert.equal(last(live, 'leyla').needsKey, true);
+});
+
+test('gec cavab verən model gözlənmir və növbəti mesajda birinci sınanmır', async t => {
+  process.env.GEMINI_WAIT_MS = '150'; t.after(() => { delete process.env.GEMINI_WAIT_MS; });
+  const { live, mock } = await setup(t, async b => { if (b.model === 'gemini-helium') await new Promise(r => setTimeout(r, 1500)); return { steps: [say('ok')] }; }, { key: 'slow-own-key' });
+  const t0 = Date.now(); await live.send('leyla', 'a');
+  assert.equal(last(live, 'leyla').text, 'ok'); assert.ok(Date.now() - t0 < 1200);
+  await live.send('leyla', 'b');
+  assert.deepEqual(mock.requests.map(r => r.model), ['gemini-helium', 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite']);
+  assert.equal(mock.requests[0].generation_config.thinking_level, 'minimal');
 });
 
 test('açar: yoxdursa izah, istifadəçininki varsa o işlənir', async t => {
